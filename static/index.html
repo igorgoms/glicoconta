@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0D5E6B" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>GlicoConta — DM1</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand">
+        <img src="/icon.svg" alt="GlicoConta" class="brand-icon" />
+        <div>
+          <h1>GlicoConta</h1>
+          <p class="subtitle">DM1 · NPH + Regular · Manual SBD 2023</p>
+        </div>
+      </div>
+      <div class="date-pill" id="header-date">--/--</div>
+    </header>
+
+    <!-- Banner de Alerta de Hipoglicemia (dinâmico) -->
+    <div id="hypo-banner" class="hypo-banner hidden" role="alert">
+      <div class="hypo-header">
+        <strong id="hypo-title">Alerta de Hipoglicemia</strong>
+        <button class="btn-icon-close" id="hypo-close" aria-label="Fechar">✕</button>
+      </div>
+      <p id="hypo-msg"></p>
+      <p class="hypo-examples" id="hypo-examples"></p>
+      <div class="hypo-timer-row">
+        <button id="hypo-timer-btn" class="btn-light">Iniciar timer 15 min</button>
+        <span id="hypo-timer-display" class="timer-badge hidden">15:00</span>
+      </div>
+    </div>
+
+    <!-- Main Views -->
+    <main class="app-content">
+      <!-- ABA 1: INÍCIO -->
+      <section id="tab-home" class="tab-view active">
+        <div class="card card-accent">
+          <div class="card-title-row">
+            <h2>Insulina NPH de Hoje</h2>
+            <span class="chip">Esquema Tradicional</span>
+          </div>
+          <p class="muted small">Aplicações basais programadas no seu perfil:</p>
+          <div class="nph-grid">
+            <button class="nph-btn" id="btn-nph-morning">
+              <span class="nph-period">☀️ Manhã (<span id="nph-morning-time">07:00</span>)</span>
+              <span class="nph-dose"><span id="nph-morning-dose">12</span> UI</span>
+              <span class="nph-status" id="nph-morning-status">Toque para registrar</span>
+            </button>
+            <button class="nph-btn" id="btn-nph-night">
+              <span class="nph-period">🌙 Noite (<span id="nph-night-time">22:00</span>)</span>
+              <span class="nph-dose"><span id="nph-night-dose">24</span> UI</span>
+              <span class="nph-status" id="nph-night-status">Toque para registrar</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Média Hoje</span>
+            <span class="stat-value" id="stat-avg-today">--</span>
+            <span class="stat-unit">mg/dL</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">CHO Hoje</span>
+            <span class="stat-value" id="stat-cho-today">0</span>
+            <span class="stat-unit">gramas</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Regular Hoje</span>
+            <span class="stat-value" id="stat-reg-today">0</span>
+            <span class="stat-unit">UI</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">No Alvo (TIR)</span>
+            <span class="stat-value" id="stat-tir-pct">--</span>
+            <span class="stat-unit">70–180</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title-row">
+            <h2>Ações Rápidas</h2>
+          </div>
+          <div class="quick-actions">
+            <button class="btn-primary" data-jump="tab-glucose">🩸 Anotar Glicemia</button>
+            <button class="btn-secondary" data-jump="tab-meal">🍽️ Nova Refeição</button>
+          </div>
+          <div class="quick-correction">
+            <h3>Ajuste rápido de Regular</h3>
+            <form id="form-quick-regular" class="inline-form">
+              <input type="number" id="quick-reg-units" step="0.5" min="0.5" placeholder="Ex: 2 UI" required />
+              <input type="text" id="quick-reg-note" placeholder="Motivo (ex: ajuste glicemia)" />
+              <button type="submit" class="btn-accent">Registrar</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title-row">
+            <h2>Tempo no Alvo (Geral)</h2>
+            <span class="muted small" id="tir-count-label">0 medições</span>
+          </div>
+          <div class="tir-bar">
+            <div class="tir-low" id="tir-bar-low" style="width:0%"></div>
+            <div class="tir-in" id="tir-bar-in" style="width:0%"></div>
+            <div class="tir-high" id="tir-bar-high" style="width:0%"></div>
+          </div>
+          <div class="tir-legend">
+            <span><i class="dot dot-low"></i> Baixa &lt;70: <strong id="tir-low-pct">0%</strong></span>
+            <span><i class="dot dot-in"></i> Alvo: <strong id="tir-in-pct">0%</strong></span>
+            <span><i class="dot dot-high"></i> Alta &gt;180: <strong id="tir-high-pct">0%</strong></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Perfil de Ação: Regular vs NPH</h2>
+          <p class="muted small">Referência ilustrativa do Manual SBD (p. 34). Regular tem pico em ~2h; NPH em ~4–8h.</p>
+          <svg viewBox="0 0 320 120" class="insulin-chart" aria-label="Curva NPH vs Regular">
+            <line x1="20" y1="100" x2="310" y2="100" stroke="#CBD5E1" stroke-width="1.5"/>
+            <line x1="20" y1="15" x2="20" y2="100" stroke="#CBD5E1" stroke-width="1.5"/>
+            <!-- Regular (pico ~2h) -->
+            <path d="M 20 100 Q 48 16 70 42 T 155 100" fill="none" stroke="#38BDF8" stroke-width="3"/>
+            <!-- NPH (pico ~6h) -->
+            <path d="M 20 100 Q 95 28 145 55 T 270 100" fill="none" stroke="#0D5E6B" stroke-width="3"/>
+            <text x="48" y="18" font-size="10" fill="#0284C7" font-weight="bold">Regular</text>
+            <text x="108" y="42" font-size="10" fill="#0D5E6B" font-weight="bold">NPH</text>
+            <text x="20" y="114" font-size="9" fill="#64748B">0h</text>
+            <text x="65" y="114" font-size="9" fill="#64748B">2h</text>
+            <text x="115" y="114" font-size="9" fill="#64748B">6h</text>
+            <text x="175" y="114" font-size="9" fill="#64748B">12h</text>
+            <text x="235" y="114" font-size="9" fill="#64748B">18h</text>
+            <text x="290" y="114" font-size="9" fill="#64748B">24h</text>
+          </svg>
+        </div>
+
+        <p class="disclaimer">
+          ⚕️ <strong>Aviso médico:</strong> Este app é uma ferramenta de apoio ao registro e à contagem de carboidratos.
+          Nunca altere suas doses de NPH ou Regular sem orientação do seu médico ou nutricionista.
+        </p>
+      </section>
+
+      <!-- ABA 2: GLICEMIA -->
+      <section id="tab-glucose" class="tab-view">
+        <div class="card">
+          <h2>Registrar Glicemia</h2>
+          <p class="muted small">Anote ao acordar, antes e depois (2h) das refeições ou em horas extras.</p>
+          <form id="form-glucose" class="stack-form">
+            <label>
+              Momento
+              <div class="moment-chips" id="moment-chips">
+                <button type="button" class="m-chip active" data-moment="ao_acordar">Ao acordar</button>
+                <button type="button" class="m-chip" data-moment="antes_cafe">Antes café</button>
+                <button type="button" class="m-chip" data-moment="depois_cafe">Depois café (2h)</button>
+                <button type="button" class="m-chip" data-moment="antes_almoco">Antes almoço</button>
+                <button type="button" class="m-chip" data-moment="depois_almoco">Depois almoço (2h)</button>
+                <button type="button" class="m-chip" data-moment="antes_lanche">Antes lanche</button>
+                <button type="button" class="m-chip" data-moment="depois_lanche">Depois lanche (2h)</button>
+                <button type="button" class="m-chip" data-moment="antes_jantar">Antes jantar</button>
+                <button type="button" class="m-chip" data-moment="depois_jantar">Depois jantar (2h)</button>
+                <button type="button" class="m-chip" data-moment="antes_ceia">Antes ceia</button>
+                <button type="button" class="m-chip" data-moment="depois_ceia">Depois ceia (2h)</button>
+                <button type="button" class="m-chip" data-moment="extra">Hora extra</button>
+              </div>
+              <input type="hidden" id="glucose-moment" value="ao_acordar" />
+            </label>
+
+            <div class="row-2">
+              <label>
+                Glicemia (mg/dL)
+                <input type="number" id="glucose-value" min="20" max="600" placeholder="Ex: 112" required />
+              </label>
+              <label>
+                Hora
+                <input type="time" id="glucose-time" required />
+              </label>
+            </div>
+
+            <label>
+              Data
+              <input type="date" id="glucose-date" required />
+            </label>
+
+            <label>
+              Observação (opcional)
+              <input type="text" id="glucose-note" placeholder="Ex: madrugada, exercício, sintoma..." />
+            </label>
+
+            <button type="submit" class="btn-primary full">Salvar Glicemia</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Últimas glicemias de hoje</h3>
+          <div id="glucose-today-list" class="entry-list">
+            <p class="muted small">Nenhuma medição registrada hoje.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 3: REFEIÇÃO & BOLUS -->
+      <section id="tab-meal" class="tab-view">
+        <div class="card">
+          <h2>Montar Refeição</h2>
+          <div class="row-2">
+            <label>
+              Refeição
+              <select id="meal-type">
+                <option value="cafe">Café da manhã</option>
+                <option value="almoco" selected>Almoço</option>
+                <option value="lanche">Lanche</option>
+                <option value="jantar">Jantar</option>
+                <option value="ceia">Ceia</option>
+                <option value="extra">Extra</option>
+              </select>
+            </label>
+            <label>
+              Hora
+              <input type="time" id="meal-time" />
+            </label>
+          </div>
+          <div class="row-2" style="margin-top:8px;">
+            <label>
+              Data
+              <input type="date" id="meal-date" />
+            </label>
+            <label>
+              Glicemia antes (mg/dL)
+              <input type="number" id="meal-glucose" min="20" max="600" placeholder="Opcional" />
+            </label>
+          </div>
+
+          <div class="meal-search-box">
+            <input type="search" id="meal-food-search" placeholder="Buscar alimento (ex: arroz, pao, banana...)" />
+            <div id="meal-search-results" class="search-dropdown hidden"></div>
+          </div>
+
+          <div id="meal-items-list" class="meal-items">
+            <p class="muted small">Adicione alimentos da tabela SBD ou digite os gramas de CHO manualmente abaixo.</p>
+          </div>
+
+          <div class="row-2" style="margin-top:10px;">
+            <label>
+              CHO Total (g)
+              <input type="number" id="meal-cho-total" step="0.1" min="0" value="0" />
+            </label>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="meal-high-fat" />
+              <span>Muita gordura/proteína (ex: pizza, churrasco)</span>
+            </label>
+          </div>
+
+          <div id="bolus-preview" class="bolus-box">
+            <div class="bolus-grid">
+              <div>
+                <span class="bolus-lbl">Bolus Alimentar</span>
+                <strong id="b-food">0.0 UI</strong>
+              </div>
+              <div>
+                <span class="bolus-lbl">Bolus Correção</span>
+                <strong id="b-corr">0.0 UI</strong>
+              </div>
+              <div class="bolus-total">
+                <span class="bolus-lbl">Sugestão Regular</span>
+                <strong id="b-total">0 UI</strong>
+                <small id="b-exact">(exato: 0.0 UI)</small>
+              </div>
+            </div>
+            <p id="b-fat-note" class="muted small hidden">
+              💡 Manual SBD (p. 14–16): refeições ricas em gordura e proteína podem elevar a glicemia de 2h a 6h depois. Meça novamente para acompanhar.
+            </p>
+            <p class="muted small">
+              Regra 1800 informativa: 1 UI baixa ~<span id="b-fs-1800">--</span> mg/dL (confirme com seu médico).
+            </p>
+          </div>
+
+          <label style="margin-top:10px;">
+            Insulina Regular aplicada (UI)
+            <input type="number" id="meal-applied-units" step="0.5" min="0" placeholder="Ex: 4" />
+          </label>
+          <label style="margin-top:8px;">
+            Observação (opcional)
+            <input type="text" id="meal-note" placeholder="Ex: restaurante, antes de caminhar..." />
+          </label>
+
+          <button type="button" id="btn-save-meal" class="btn-primary full" style="margin-top:12px;">
+            Salvar Refeição e Regular
+          </button>
+        </div>
+      </section>
+
+      <!-- ABA 4: ALIMENTOS & CALCULADORAS -->
+      <section id="tab-foods" class="tab-view">
+        <div class="card">
+          <div class="card-title-row">
+            <h2>Tabela SBD 2023</h2>
+            <button type="button" class="btn-link" id="btn-toggle-custom-food">+ Novo alimento</button>
+          </div>
+          <div id="custom-food-panel" class="sub-panel hidden">
+            <form id="form-custom-food" class="stack-form">
+              <input type="text" id="cf-name" placeholder="Nome do alimento" required />
+              <div class="row-2">
+                <input type="text" id="cf-measure" placeholder="Medida (ex: 1 fatia)" required />
+                <input type="number" id="cf-weight" step="0.1" placeholder="Peso (g/ml)" required />
+              </div>
+              <div class="row-2">
+                <input type="number" id="cf-cho" step="0.1" placeholder="CHO (g)" required />
+                <input type="number" id="cf-kcal" step="1" placeholder="Calorias (kcal)" />
+              </div>
+              <button type="submit" class="btn-secondary full">Salvar Alimento</button>
+            </form>
+          </div>
+
+          <input type="search" id="food-search" placeholder="Buscar na tabela SBD (sem acentos funciona!)" />
+          <div id="food-categories" class="cat-scroll"></div>
+          <div id="food-results" class="food-list"></div>
+        </div>
+
+        <div class="card">
+          <h3>Calculadora: Regra de 3 (p. 26)</h3>
+          <p class="muted small">Pesou uma porção diferente da tabela? Calcule o CHO proporcional.</p>
+          <div class="row-3">
+            <label>Peso tab. (g)<input type="number" id="r3-base-w" value="40" /></label>
+            <label>CHO tab. (g)<input type="number" id="r3-base-c" value="9" step="0.1" /></label>
+            <label>Seu peso (g)<input type="number" id="r3-cons-w" value="70" /></label>
+          </div>
+          <div class="calc-result" id="r3-result">Resultado: <strong>15.8 g CHO</strong></div>
+        </div>
+
+        <div class="card">
+          <h3>Carboidratos Líquidos / Net Carbs (p. 43)</h3>
+          <p class="muted small">Desconta 50% das fibras e/ou polióis quando maiores que 5g na porção.</p>
+          <div class="row-3">
+            <label>CHO Total (g)<input type="number" id="nc-total" value="19" step="0.1" /></label>
+            <label>Fibras (g)<input type="number" id="nc-fiber" value="10" step="0.1" /></label>
+            <label>Polióis (g)<input type="number" id="nc-polyols" value="9" step="0.1" /></label>
+          </div>
+          <div class="calc-result" id="nc-result">CHO Líquido: <strong>9.5 g</strong> (desc. fibras: 5g, polióis: 4.5g)</div>
+        </div>
+      </section>
+
+      <!-- ABA 5: DIÁRIO & PERFIL -->
+      <section id="tab-diary" class="tab-view">
+        <div class="card">
+          <div class="card-title-row">
+            <h2>Histórico do Diário</h2>
+            <a href="/api/export/csv" class="btn-link" download="glicoconta_diario.csv">⬇ Exportar CSV</a>
+          </div>
+          <div class="filter-row">
+            <select id="history-filter">
+              <option value="all">Todos os registros</option>
+              <option value="glucose">Apenas Glicemias</option>
+              <option value="insulin">Apenas Insulinas</option>
+              <option value="meal">Apenas Refeições</option>
+            </select>
+          </div>
+          <div id="history-list" class="entry-list">
+            <p class="muted small">Sem registros ainda.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Meu Perfil &amp; Doses</h2>
+          <form id="form-profile" class="stack-form">
+            <label>Nome
+              <input type="text" id="prof-name" />
+            </label>
+            <div class="row-2">
+              <label>NPH Manhã (UI)
+                <input type="number" id="prof-nph-m" step="0.5" min="0" />
+              </label>
+              <label>Horário Manhã
+                <input type="time" id="prof-nph-m-time" />
+              </label>
+            </div>
+            <div class="row-2">
+              <label>NPH Noite (UI)
+                <input type="number" id="prof-nph-n" step="0.5" min="0" />
+              </label>
+              <label>Horário Noite
+                <input type="time" id="prof-nph-n-time" />
+              </label>
+            </div>
+            <div class="row-2">
+              <label>Relação I:CHO (1 UI para X g)
+                <input type="number" id="prof-icr" step="0.5" min="1" />
+              </label>
+              <label>Fator Sensibilidade (mg/dL/UI)
+                <input type="number" id="prof-fs" step="1" min="1" />
+              </label>
+            </div>
+            <div class="row-2">
+              <label>Glicemia Meta (mg/dL)
+                <input type="number" id="prof-target" step="1" min="70" max="200" />
+              </label>
+              <label>Regular diária estimada (UI)
+                <input type="number" id="prof-reg-daily" step="1" min="0" />
+              </label>
+            </div>
+            <button type="submit" class="btn-primary full">Salvar Configurações</button>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="bottom-nav" aria-label="Navegação principal">
+      <button class="nav-btn active" data-tab="tab-home">
+        <span>🏠</span>
+        <small>Início</small>
+      </button>
+      <button class="nav-btn" data-tab="tab-glucose">
+        <span>🩸</span>
+        <small>Glicemia</small>
+      </button>
+      <button class="nav-btn" data-tab="tab-meal">
+        <span>🍽️</span>
+        <small>Refeição</small>
+      </button>
+      <button class="nav-btn" data-tab="tab-foods">
+        <span>🥗</span>
+        <small>Alimentos</small>
+      </button>
+      <button class="nav-btn" data-tab="tab-diary">
+        <span>📋</span>
+        <small>Diário</small>
+      </button>
+    </nav>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

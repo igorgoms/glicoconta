@@ -1,0 +1,9 @@
+/target
+/src-tauri/target
+/src-tauri/gen/android/.gradle
+/src-tauri/gen/android/app/build
+/data
+*.tmp
+*.apk
+.DS_Store
+Thumbs.db

@@ -1,0 +1,19 @@
+{
+  "name": "GlicoConta — DM1 NPH & Regular",
+  "short_name": "GlicoConta",
+  "description": "Contagem de carboidratos (Manual SBD 2023), controle de insulina NPH/Regular e diário de glicemia.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F1EA",
+  "theme_color": "#0D5E6B",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

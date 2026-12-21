@@ -1,0 +1,9 @@
+[package]
+name = "glicoconta"
+version = "0.1.0"
+edition = "2021"
+description = "App mobile em Rust (PWA) para contagem de carboidratos, insulina NPH/Regular e diário de glicemia baseado no Manual SBD 2023"
+
+[[bin]]
+name = "glicoconta"
+path = "src/main.rs"
