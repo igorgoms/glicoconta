@@ -18,13 +18,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK and build tools
+      - name: Install Android SDK components & NDK
         run: |
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264"
-          echo "NDK_HOME=$ANDROID_HOME/ndk/26.3.11579264" >> $GITHUB_ENV
+          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> $GITHUB_ENV
+          SDKM="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264"
+          echo "NDK_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk/26.3.11579264" >> $GITHUB_ENV
 
       - name: Setup Rust stable + Android target
         uses: dtolnay/rust-toolchain@stable
@@ -59,12 +59,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: GlicoConta-Android-APK
-          path: src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk
-          if-no-files-found: warn
-
-      - name: Upload arm64 APK artifact (fallback)
-        uses: actions/upload-artifact@v4
-        with:
-          name: GlicoConta-Android-APK-arm64
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: warn
