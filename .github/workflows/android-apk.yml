@@ -55,9 +55,28 @@ jobs:
         working-directory: src-tauri
         run: cargo tauri android build --apk --target aarch64
 
-      - name: Upload APK artifact
+      - name: Sign APK for direct Android installation
+        run: |
+          BT="${ANDROID_HOME}/build-tools/34.0.0"
+          UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          echo "Found APK: $UNSIGNED"
+          mkdir -p out-apk
+          keytool -genkeypair -v -keystore /tmp/glicoconta.jks \
+            -alias glicoconta -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass glicoconta123 -keypass glicoconta123 \
+            -dname "CN=GlicoConta, O=Personal, C=BR"
+          "$BT/zipalign" -v -p 4 "$UNSIGNED" /tmp/glicoconta-aligned.apk
+          "$BT/apksigner" sign --ks /tmp/glicoconta.jks \
+            --ks-key-alias glicoconta \
+            --ks-pass pass:glicoconta123 \
+            --key-pass pass:glicoconta123 \
+            --out out-apk/GlicoConta.apk \
+            /tmp/glicoconta-aligned.apk
+          "$BT/apksigner" verify --verbose out-apk/GlicoConta.apk
+
+      - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: GlicoConta-Android-APK
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: warn
+          path: out-apk/GlicoConta.apk
+          if-no-files-found: error
